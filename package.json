@@ -1,6 +1,22 @@
 {
 	"name": "value-objects",
-	"version": "2.0.1",
+	"version": "2.0.2",
+	"private": true,
+	"description": "Source-generated scalar, complex and contextual value objects for .NET, with trimming- and Native AOT-safe JSON converters, Entity Framework Core mappings, and diagnostics with code fixes.",
+	"keywords": [
+		"dotnet",
+		"csharp",
+		"value-objects",
+		"source-generator",
+		"roslyn",
+		"scalar",
+		"strongly-typed-id",
+		"dto",
+		"json-serialization",
+		"entity-framework-core",
+		"trimming",
+		"native-aot"
+	],
 	"license": "MIT",
 	"author": {
 		"name": "Kieron Lanning",
@@ -13,6 +29,9 @@
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/purview-dev/value-objects.git"
+	},
+	"engines": {
+		"bun": ">=1.4.2"
 	},
 	"devDependencies": {
 		"oxfmt": "^0.79.0",
