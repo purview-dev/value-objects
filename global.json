@@ -1,10 +1,10 @@
 {
 	"sdk": {
-		"version": "11.0.100",
+		"version": "11.0.101",
 		"rollForward": "latestMajor"
 	},
 	"msbuild-sdks": {
-		"Purview.BuildSdk": "2.1.0"
+		"Purview.BuildSdk": "2.4.0"
 	},
 	"test": {
 		"runner": "Microsoft.Testing.Platform"
