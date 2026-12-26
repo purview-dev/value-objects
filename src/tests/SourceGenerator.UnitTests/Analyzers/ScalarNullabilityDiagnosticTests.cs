@@ -162,4 +162,145 @@ public sealed class ScalarNullabilityDiagnosticTests : AnalyzerTestBase<ValueObj
 
 		await Assert.That(result).DoesNotHaveDiagnostic(DiagnosticLibrary.NullableScalarPropertyShouldBeNullable);
 	}
+
+	[Test]
+	public async Task Generate_GivenFluentCompositeKeyOnEntity_DoesNotReportVO1031(CancellationToken cancellationToken)
+	{
+		const string source = """
+			namespace Testing
+			{
+				[Purview.ValueObjects.Serialization.Scalar<string>(Nullable = true)]
+				public readonly partial record struct NullableText { }
+
+				public sealed class WidgetPart
+				{
+					public int WidgetId { get; set; }
+
+					public NullableText Key { get; set; }
+				}
+
+				public sealed class ShopContext : global::Microsoft.EntityFrameworkCore.DbContext
+				{
+					public global::Microsoft.EntityFrameworkCore.DbSet<WidgetPart> Parts { get; set; } = null!;
+
+					protected override void OnModelCreating(
+						global::Microsoft.EntityFrameworkCore.ModelBuilder modelBuilder
+					)
+					{
+						modelBuilder.Entity<WidgetPart>().HasKey(part => new { part.WidgetId, part.Key });
+					}
+				}
+			}
+			""";
+
+		var result = await AnalyzeAsync(source, cancellationToken);
+
+		await Assert.That(result).DoesNotHaveDiagnostic(DiagnosticLibrary.NullableScalarPropertyShouldBeNullable);
+	}
+
+	[Test]
+	public async Task Generate_GivenPrimaryKeyAttributeOnEntity_DoesNotReportVO1031(CancellationToken cancellationToken)
+	{
+		const string source = """
+			namespace Testing
+			{
+				[Purview.ValueObjects.Serialization.Scalar<string>(Nullable = true)]
+				public readonly partial record struct NullableText { }
+
+				[global::Microsoft.EntityFrameworkCore.PrimaryKey(nameof(Key))]
+				public sealed class WidgetPart
+				{
+					public NullableText Key { get; set; }
+				}
+
+				public sealed class ShopContext : global::Microsoft.EntityFrameworkCore.DbContext
+				{
+					public global::Microsoft.EntityFrameworkCore.DbSet<WidgetPart> Parts { get; set; } = null!;
+				}
+			}
+			""";
+
+		var result = await AnalyzeAsync(source, cancellationToken);
+
+		await Assert.That(result).DoesNotHaveDiagnostic(DiagnosticLibrary.NullableScalarPropertyShouldBeNullable);
+	}
+
+	[Test]
+	public async Task Generate_GivenEntityWithFluentKeyAndNonKeyNullableScalar_ReportsOnlyNonKeyVO1031(
+		CancellationToken cancellationToken
+	)
+	{
+		const string source = """
+			namespace Testing
+			{
+				[Purview.ValueObjects.Serialization.Scalar<string>(Nullable = true)]
+				public readonly partial record struct NullableText { }
+
+				public sealed class WidgetPart
+				{
+					public int WidgetId { get; set; }
+
+					public NullableText Key { get; set; }
+
+					public NullableText Note { get; set; }
+				}
+
+				public sealed class ShopContext : global::Microsoft.EntityFrameworkCore.DbContext
+				{
+					public global::Microsoft.EntityFrameworkCore.DbSet<WidgetPart> Parts { get; set; } = null!;
+
+					protected override void OnModelCreating(
+						global::Microsoft.EntityFrameworkCore.ModelBuilder modelBuilder
+					)
+					{
+						modelBuilder.Entity<WidgetPart>().HasKey(part => new { part.WidgetId, part.Key });
+					}
+				}
+			}
+			""";
+
+		var result = await AnalyzeAsync(source, cancellationToken);
+
+		await Assert.That(result).HasDiagnostics(DiagnosticLibrary.NullableScalarPropertyShouldBeNullable, 1);
+	}
+
+	[Test]
+	public async Task Generate_GivenUnrelatedHasKeyMethod_ReportsVO1031(CancellationToken cancellationToken)
+	{
+		const string source = """
+			namespace Testing
+			{
+				[Purview.ValueObjects.Serialization.Scalar<string>(Nullable = true)]
+				public readonly partial record struct NullableText { }
+
+				public sealed class WidgetPart
+				{
+					public int WidgetId { get; set; }
+
+					public NullableText Key { get; set; }
+				}
+
+				public static class CustomExtensions
+				{
+					public static void HasKey(this object target, params string[] propertyNames) { }
+				}
+
+				public sealed class ShopContext : global::Microsoft.EntityFrameworkCore.DbContext
+				{
+					public global::Microsoft.EntityFrameworkCore.DbSet<WidgetPart> Parts { get; set; } = null!;
+
+					protected override void OnModelCreating(
+						global::Microsoft.EntityFrameworkCore.ModelBuilder modelBuilder
+					)
+					{
+						modelBuilder.HasKey(nameof(WidgetPart.Key));
+					}
+				}
+			}
+			""";
+
+		var result = await AnalyzeAsync(source, cancellationToken);
+
+		await Assert.That(result).HasDiagnostics(DiagnosticLibrary.NullableScalarPropertyShouldBeNullable, 1);
+	}
 }

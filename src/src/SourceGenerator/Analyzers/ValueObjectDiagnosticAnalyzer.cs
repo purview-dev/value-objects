@@ -161,7 +161,9 @@ public sealed class ValueObjectDiagnosticAnalyzer : DiagnosticAnalyzer
 	/// complex-type-mapped <c>[ValueObject]</c> types (whose members become columns). Plain DTOs are
 	/// deliberately excluded: a DTO property of a nullable scalar is the supported way to represent the
 	/// scalar's <c>Null()</c> value. Entity types configured only in a referenced assembly, or built
-	/// entirely at runtime, are not discovered; the rule stays a warning for that reason.
+	/// entirely at runtime, are not discovered; the rule stays a warning for that reason. Statically visible
+	/// keys are exempt: convention keys (<c>Id</c> / <c>{EntityTypeName}Id</c>), <c>[Key]</c>,
+	/// <c>[PrimaryKey]</c>, and fluent <c>HasKey</c> calls that can be resolved semantically.
 	/// </remarks>
 	static void ValidateNullableScalarProperties(
 		CompilationAnalysisContext context,
@@ -180,14 +182,15 @@ public sealed class ValueObjectDiagnosticAnalyzer : DiagnosticAnalyzer
 		var notMappedAttribute = compilation.GetTypeByMetadataName(
 			"System.ComponentModel.DataAnnotations.Schema.NotMappedAttribute"
 		);
-		var keyAttribute = compilation.GetTypeByMetadataName("System.ComponentModel.DataAnnotations.KeyAttribute");
 
 		var mappedTypes = CollectMappedTypes(context, valueObjectAttribute);
+		var keyProperties = EntityFrameworkKeyDiscovery.Discover(compilation, mappedTypes, context.CancellationToken);
 
 		HashSet<IPropertySymbol> reported = new(SymbolEqualityComparer.Default);
 		foreach (var type in mappedTypes)
 		{
 			context.CancellationToken.ThrowIfCancellationRequested();
+			keyProperties.TryGetValue(type, out var keys);
 
 			for (var current = type; current is not null; current = current.BaseType)
 			{
@@ -202,7 +205,7 @@ public sealed class ValueObjectDiagnosticAnalyzer : DiagnosticAnalyzer
 					if (notMappedAttribute is not null && HasAttribute(property.GetAttributes(), notMappedAttribute))
 						continue;
 
-					if (IsKeyProperty(property, type, keyAttribute))
+					if (keys is not null && keys.Contains(property))
 						continue;
 
 					if (property.Type is not INamedTypeSymbol { TypeKind: TypeKind.Struct } propertyType)
@@ -237,16 +240,6 @@ public sealed class ValueObjectDiagnosticAnalyzer : DiagnosticAnalyzer
 			}
 		}
 	}
-
-	/// <summary>
-	/// True when the property is a key: explicitly with <c>[Key]</c>, or by the <c>Id</c> /
-	/// <c>{EntityTypeName}Id</c> convention Entity Framework Core uses. A key must be non-nullable, so the
-	/// "declare the property as nullable" advice would be wrong for it.
-	/// </summary>
-	static bool IsKeyProperty(IPropertySymbol property, INamedTypeSymbol entityType, INamedTypeSymbol? keyAttribute) =>
-		(keyAttribute is not null && HasAttribute(property.GetAttributes(), keyAttribute))
-		|| string.Equals(property.Name, "Id", StringComparison.Ordinal)
-		|| string.Equals(property.Name, entityType.Name + "Id", StringComparison.Ordinal);
 
 	static bool DerivesFrom(INamedTypeSymbol type, INamedTypeSymbol baseType)
 	{

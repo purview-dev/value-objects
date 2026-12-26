@@ -74,6 +74,12 @@ reported: a DTO property of a nullable scalar is the supported way to represent 
 value. Entity types configured only in a referenced assembly, or built entirely at runtime, are not
 discovered; the rule stays a warning and can be suppressed when the non-nullable shape is deliberate.
 
+Key properties are exempt because Entity Framework Core requires keys to be non-nullable. Key
+discovery includes the convention keys (`Id` and `<EntityTypeName>Id`), `[Key]`, `[PrimaryKey(...)]`,
+and fluent `HasKey(...)` calls that are statically visible in `DbContext.OnModelCreating` or an
+`IEntityTypeConfiguration<T>.Configure` method. Fluent configuration that cannot be resolved from
+source is not treated as a key.
+
 ## Retired identifiers
 
 `VO1005`, `VO1011`, `VO1012`, `VO1014` and `VO1020` were used during development and withdrawn before release.
