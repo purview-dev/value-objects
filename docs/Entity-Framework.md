@@ -166,8 +166,12 @@ from the CLR property type, so the registry:
 
 EF Core cannot mark a non-nullable struct property optional: `Property.SetIsNullable(true)` throws
 `CannotBeNullable`. A nullable scalar on the non-nullable shape therefore stays a required column (and
-`NullableString.Null()` cannot be persisted through it); `VO1031` reports that at compile time. The
-fix is one of:
+`NullableString.Null()` cannot be persisted through it); `VO1031` reports that at compile time. Key
+properties are exempt because Entity Framework Core requires keys to be non-nullable: convention keys
+(`Id` and `<EntityTypeName>Id`), `[Key]`, `[PrimaryKey(...)]`, and keys configured with a statically
+visible fluent `HasKey(...)` call in `DbContext.OnModelCreating` or an
+`IEntityTypeConfiguration<T>.Configure` method. Fluent key configuration that cannot be resolved from
+source is not considered. The fix is one of:
 
 1. declare the entity property as `T?`; or
 2. keep a non-nullable scalar in the entity (`NonNullableString?`) and map the nullable DTO scalar at
@@ -553,7 +557,8 @@ value-object provider assemblies referenced by EF consumers:
   Entity Framework converter is disabled; no value generator is emitted.
 - `VO1031` — a nullable scalar is used as a non-nullable property on an entity or complex type. EF Core
   maps that to a required column and cannot persist the scalar's `Null()`; declare the property as `T?`
-  (or use the two-scalar pattern above).
+  (or use the two-scalar pattern above). Key properties (convention keys, `[Key]`, `[PrimaryKey]`, and
+  statically visible fluent `HasKey` configuration) are exempt because keys must be non-nullable.
 
 ## Notes
 
